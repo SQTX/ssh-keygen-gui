@@ -28,6 +28,11 @@ swift run sshkey-gen
 - Warns when a key with the chosen name already exists in the target directory.
 - Collapsible "Saved keys" panel listing each generated key's name, comment, and
   the last 4 characters of its fingerprint.
+- Optionally displays the private key after generation, behind an explicit
+  checkbox and a confirmation dialog (off by default).
+- Copy buttons place the public or private key on the clipboard.
+- The saved-keys list hides keys whose `.pub` file no longer exists and shows the
+  fingerprint stored at generation time (not recomputed live).
 
 ## Security notes
 
