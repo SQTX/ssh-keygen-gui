@@ -12,26 +12,29 @@ public struct KeyListEntry: Equatable, Sendable {
     }
 }
 
-/// Builds the display list for the saved-keys panel: registry entries plus the
-/// last 4 characters of each key's fingerprint, resolved from
-/// `<sshDirectory>/<name>.pub`.
+/// Builds the saved-keys display list from the registry.
+/// - Uses the fingerprint stored in the registry (last 4 chars), not a live
+///   recompute.
+/// - Shows only keys whose `<sshDirectory>/<name>.pub` file still exists, so
+///   deleted keys drop off the list on refresh (the registry record is kept).
 public struct KeyListLoader {
     private let registry: KeyRegistry
     private let sshDirectory: URL
-    private let fingerprintProvider: (String) -> String?
+    private let fileManager: FileManager
 
     public init(registry: KeyRegistry,
                 sshDirectory: URL,
-                fingerprintProvider: @escaping (String) -> String? = { Fingerprinter().fingerprint(ofPublicKeyAt: $0) }) {
+                fileManager: FileManager = .default) {
         self.registry = registry
         self.sshDirectory = sshDirectory
-        self.fingerprintProvider = fingerprintProvider
+        self.fileManager = fileManager
     }
 
     public func load() throws -> [KeyListEntry] {
-        try registry.load().map { entry in
+        try registry.load().compactMap { entry in
             let pubPath = sshDirectory.appendingPathComponent(entry.name + ".pub").path
-            let suffix = fingerprintProvider(pubPath).map { String($0.suffix(4)) }
+            guard fileManager.fileExists(atPath: pubPath) else { return nil }
+            let suffix = entry.fingerprint.map { String($0.suffix(4)) }
             return KeyListEntry(name: entry.name, comment: entry.comment, fingerprintSuffix: suffix)
         }
     }
