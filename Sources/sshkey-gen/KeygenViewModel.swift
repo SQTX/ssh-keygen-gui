@@ -17,7 +17,6 @@ final class KeygenViewModel: ObservableObject {
     @Published var isWorking: Bool = false
 
     private let home = FileManager.default.homeDirectoryForCurrentUser
-    private let runner = KeygenRunner()
 
     /// Suggests a default filename when the algorithm changes and the user has
     /// not customised it away from a known default.
@@ -29,8 +28,8 @@ final class KeygenViewModel: ObservableObject {
 
     func generate() {
         isWorking = true
+        isError = false
         statusMessage = ""
-        defer { isWorking = false }
 
         let result = KeygenValidator.make(
             rawDirectory: directory, filename: filename, algorithm: algorithm,
@@ -44,23 +43,29 @@ final class KeygenViewModel: ObservableObject {
             request = req
         case .failure(let err):
             fail(Self.message(for: err))
+            isWorking = false
             return
         }
 
-        do {
-            let keyResult = try runner.run(request)
-            recordInRegistry(name: request.filename, comment: request.comment)
-            isError = false
-            statusMessage = """
-            Created:
-              \(keyResult.privateKeyPath)
-              \(keyResult.publicKeyPath)
-            Fingerprint: \(keyResult.fingerprint)
-            """
-        } catch let err as KeygenRunError {
-            fail(Self.message(for: err))
-        } catch {
-            fail("Unexpected error: \(error)")
+        Task {
+            do {
+                let keyResult = try await Task.detached {
+                    try KeygenRunner().run(request)
+                }.value
+                recordInRegistry(name: request.filename, comment: request.comment)
+                isError = false
+                statusMessage = """
+                Created:
+                  \(keyResult.privateKeyPath)
+                  \(keyResult.publicKeyPath)
+                Fingerprint: \(keyResult.fingerprint)
+                """
+            } catch let err as KeygenRunError {
+                fail(Self.message(for: err))
+            } catch {
+                fail("Unexpected error: \(error)")
+            }
+            isWorking = false
         }
     }
 
@@ -88,8 +93,8 @@ final class KeygenViewModel: ObservableObject {
         switch error {
         case .emptyFilename: return "Filename is required."
         case .invalidFilename: return "Filename may only contain letters, digits, '.', '_', '-'."
+        case .invalidComment: return "Comment must not contain line breaks."
         case .passphraseMismatch: return "Passphrase and confirmation do not match."
-        case .pathTraversal: return "Path contains an illegal '..' segment."
         case .outsideHome: return "Directory must be inside your home folder."
         }
     }

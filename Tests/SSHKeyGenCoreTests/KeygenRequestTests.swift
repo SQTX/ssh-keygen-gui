@@ -78,4 +78,30 @@ final class KeygenRequestTests: XCTestCase {
         let req = try makeValid(dir: "/Users/tester/.ssh/work").get()
         XCTAssertEqual(req.directory.path, "/Users/tester/.ssh/work")
     }
+
+    func testCommentWithNewlineRejected() {
+        XCTAssertEqual(makeValid(comment: "line1\nid_rsa: forged"), .failure(.invalidComment))
+    }
+
+    func testSymlinkEscapingHomeRejected() throws {
+        let fm = FileManager.default
+        let realHome = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("home-\(UUID().uuidString)")
+        let outside = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("outside-\(UUID().uuidString)")
+        try fm.createDirectory(at: realHome.appendingPathComponent(".ssh"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: realHome); try? fm.removeItem(at: outside) }
+
+        // ~/.ssh/escape -> /tmp/outside-... (outside home)
+        let link = realHome.appendingPathComponent(".ssh/escape")
+        try fm.createSymbolicLink(at: link, withDestinationURL: outside)
+
+        let result = KeygenValidator.make(
+            rawDirectory: link.path, filename: "id_ed25519", algorithm: .ed25519,
+            bits: .b3072, passphrase: "", confirmPassphrase: "", comment: "",
+            homeDirectory: realHome
+        )
+        XCTAssertEqual(result, .failure(.outsideHome))
+    }
 }

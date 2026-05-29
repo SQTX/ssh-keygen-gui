@@ -14,8 +14,8 @@ public enum RSABits: Int, CaseIterable, Sendable {
 public enum KeygenValidationError: Error, Equatable {
     case emptyFilename
     case invalidFilename
+    case invalidComment
     case passphraseMismatch
-    case pathTraversal
     case outsideHome
 }
 
@@ -62,14 +62,20 @@ public enum KeygenValidator {
         guard filename.range(of: filenamePattern, options: .regularExpression) != nil else {
             return .failure(.invalidFilename)
         }
+        guard !comment.contains(where: { $0 == "\n" || $0 == "\r" }) else {
+            return .failure(.invalidComment)
+        }
         guard passphrase == confirmPassphrase else { return .failure(.passphraseMismatch) }
 
         let expanded = (rawDirectory as NSString).expandingTildeInPath
-        // standardizedFileURL collapses any ".." segments; the containment
-        // check below is the single source of truth for "stays inside home".
         let dirURL = URL(fileURLWithPath: expanded).standardizedFileURL
-        let homeStd = homeDirectory.standardizedFileURL
-        let inside = dirURL.path == homeStd.path || dirURL.path.hasPrefix(homeStd.path + "/")
+        // Resolve symlinks for the containment check so a symlink inside the
+        // home tree cannot point the real write target outside it. Resolve both
+        // sides; the stored directory stays the un-resolved standardized URL.
+        let resolvedDir = dirURL.resolvingSymlinksInPath()
+        let resolvedHome = homeDirectory.standardizedFileURL.resolvingSymlinksInPath()
+        let inside = resolvedDir.path == resolvedHome.path
+            || resolvedDir.path.hasPrefix(resolvedHome.path + "/")
         guard inside else { return .failure(.outsideHome) }
 
         return .success(KeygenRequest(
