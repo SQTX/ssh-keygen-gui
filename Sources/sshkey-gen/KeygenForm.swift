@@ -5,19 +5,33 @@ struct KeygenForm: View {
     @StateObject private var vm = KeygenViewModel()
 
     var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            formColumn
+            savedKeysPanel
+        }
+        .padding(20)
+        .onAppear { vm.refreshExistenceCheck() }
+    }
+
+    private var formColumn: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("SSH Key Generator")
                 .font(.title2).bold()
 
             Form {
                 TextField("Directory", text: $vm.directory)
+                    .onChange(of: vm.directory) { _ in vm.refreshExistenceCheck() }
                 TextField("Filename", text: $vm.filename)
+                    .onChange(of: vm.filename) { _ in vm.refreshExistenceCheck() }
 
                 Picker("Algorithm", selection: $vm.algorithm) {
                     Text("ed25519").tag(KeyAlgorithm.ed25519)
                     Text("rsa").tag(KeyAlgorithm.rsa)
                 }
-                .onChange(of: vm.algorithm) { _ in vm.algorithmChanged() }
+                .onChange(of: vm.algorithm) { _ in
+                    vm.algorithmChanged()
+                    vm.refreshExistenceCheck()
+                }
 
                 if vm.algorithm == .rsa {
                     Picker("Bits", selection: $vm.bits) {
@@ -30,6 +44,13 @@ struct KeygenForm: View {
                 SecureField("Passphrase", text: $vm.passphrase)
                 SecureField("Confirm passphrase", text: $vm.confirmPassphrase)
                 TextField("Comment", text: $vm.comment)
+                Toggle("Show public key after generation", isOn: $vm.showPublicKey)
+            }
+
+            if !vm.keyExistsWarning.isEmpty {
+                Text(vm.keyExistsWarning)
+                    .font(.callout)
+                    .foregroundColor(.orange)
             }
 
             HStack {
@@ -49,11 +70,57 @@ struct KeygenForm: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxHeight: 160)
+                .frame(maxHeight: 120)
+            }
+
+            if !vm.publicKeyText.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Public key").font(.headline)
+                    ScrollView {
+                        Text(vm.publicKeyText)
+                            .font(.system(.callout, design: .monospaced))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 80)
+                }
             }
 
             Spacer()
         }
-        .padding(20)
+        .frame(minWidth: 460)
+    }
+
+    private var savedKeysPanel: some View {
+        DisclosureGroup(isExpanded: $vm.keysExpanded) {
+            VStack(alignment: .leading, spacing: 8) {
+                Button("Refresh") { vm.loadKeys() }
+
+                if !vm.keysError.isEmpty {
+                    Text(vm.keysError).foregroundColor(.red).font(.callout)
+                } else if vm.keys.isEmpty {
+                    Text("No saved keys.").foregroundColor(.secondary).font(.callout)
+                } else {
+                    ForEach(vm.keys, id: \.name) { entry in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.name).font(.callout).bold()
+                            Text(entry.comment.isEmpty ? "(no comment)" : entry.comment)
+                                .font(.caption).foregroundColor(.secondary)
+                            Text("…\(entry.fingerprintSuffix ?? "—")")
+                                .font(.system(.caption, design: .monospaced))
+                                .foregroundColor(.secondary)
+                        }
+                        Divider()
+                    }
+                }
+            }
+            .padding(.top, 6)
+        } label: {
+            Text("Saved keys").font(.headline)
+        }
+        .frame(width: 220, alignment: .leading)
+        .onChange(of: vm.keysExpanded) { expanded in
+            if expanded { vm.loadKeys() }
+        }
     }
 }
