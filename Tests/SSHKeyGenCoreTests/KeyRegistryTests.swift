@@ -66,4 +66,30 @@ final class KeyRegistryTests: XCTestCase {
         try reg.append(name: "id_ed25519", comment: "host: prod-01")
         XCTAssertEqual(try reg.load(), [KeyEntry(name: "id_ed25519", comment: "host: prod-01")])
     }
+
+    func testAppendWithFingerprintRoundTrips() throws {
+        let reg = makeRegistry()
+        try reg.append(name: "id_ed25519", comment: "work", fingerprint: "SHA256:ABCDend9")
+        XCTAssertEqual(try reg.load(),
+            [KeyEntry(name: "id_ed25519", comment: "work", fingerprint: "SHA256:ABCDend9")])
+    }
+
+    func testEmptyCommentWithFingerprintRoundTrips() throws {
+        let reg = makeRegistry()
+        try reg.append(name: "id_ed25519", comment: "", fingerprint: "SHA256:XYZ")
+        XCTAssertEqual(try reg.load(),
+            [KeyEntry(name: "id_ed25519", comment: "", fingerprint: "SHA256:XYZ")])
+    }
+
+    func testCommentWithSpacesAndFingerprintRoundTrips() throws {
+        let reg = makeRegistry()
+        try reg.append(name: "id_rsa", comment: "two words", fingerprint: "SHA256:tok")
+        XCTAssertEqual(try reg.load(),
+            [KeyEntry(name: "id_rsa", comment: "two words", fingerprint: "SHA256:tok")])
+    }
+
+    func testLegacyLineWithoutFingerprintParsesNil() {
+        let entries = KeyRegistry.parse("legacy: old comment")
+        XCTAssertEqual(entries, [KeyEntry(name: "legacy", comment: "old comment", fingerprint: nil)])
+    }
 }
