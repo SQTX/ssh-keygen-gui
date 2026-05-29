@@ -127,6 +127,7 @@ final class KeygenViewModel: ObservableObject {
 
     func cancelPrivateKey() {
         showPrivateKey = false
+        privateKeyText = ""
     }
 
     func copyToClipboard(_ text: String) {

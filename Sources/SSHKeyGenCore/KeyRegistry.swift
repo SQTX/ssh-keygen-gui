@@ -65,6 +65,7 @@ public struct KeyRegistry {
         text.split(separator: "\n", omittingEmptySubsequences: true).compactMap { line in
             guard let idx = line.firstIndex(of: ":") else { return nil }
             let name = line[..<idx].trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty else { return nil }
             var rest = line[line.index(after: idx)...].trimmingCharacters(in: .whitespaces)
             var fingerprint: String? = nil
             if let spaceRange = rest.range(of: " ", options: .backwards) {
