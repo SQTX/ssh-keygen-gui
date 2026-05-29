@@ -11,8 +11,9 @@ terminal as a SwiftUI executable. No network features. Only essential libraries.
 
 - Language: Swift, SwiftUI.
 - Packaging: Swift Package Manager executable (`swift build` → `./sshkey-gen`).
-- No external dependencies. No crypto libraries — delegate generation to the
-  system `ssh-keygen`.
+- No external dependencies. Key generation delegated to system `ssh-keygen`.
+  Registry encryption uses Apple system frameworks only — `CryptoKit`
+  (AES-GCM) and `Security` (Keychain). No third-party crypto.
 - No network APIs of any kind.
 - Security first: minimal surface area, no silent overwrites, validated paths.
 
@@ -28,6 +29,12 @@ Three focused units, plus the app entry point.
 3. **`KeygenRunner`** — executes `/usr/bin/ssh-keygen` via `Foundation.Process`,
    captures stdout/stderr/exit code, returns a typed result. The only unit that
    touches the filesystem/process.
+4. **`KeyRegistry`** — encrypted store of generated keys and their comments.
+   Owns load/decrypt, append, save/encrypt of `~/.ssh/.keyregistry.enc`.
+5. **`RegistryCrypto`** — pure crypto helper: AES-256-GCM seal/open via
+   `CryptoKit`, with the symmetric key fetched/created in the macOS Keychain via
+   `Security`. Isolated so `KeyRegistry` stays storage-only and crypto is
+   independently testable.
 
 `App` entry (`@main`) wires a single `WindowGroup` containing `KeygenForm`.
 
@@ -55,8 +62,38 @@ KeygenForm (input)
    → KeygenRunner.run(request)
       → Process(/usr/bin/ssh-keygen, args)
    → KeygenResult { paths, fingerprint } | KeygenError
+   → on success: KeyRegistry.append(name, comment) → encrypt → save
    → KeygenForm (render)
 ```
+
+## Key registry (encrypted)
+
+Persistent record of generated keys and their comments.
+
+- **Location**: `~/.ssh/.keyregistry.enc`, file mode `600`.
+- **First run**: if the file is absent, create it (an empty, encrypted
+  registry). A fresh random 256-bit key is generated and stored in the Keychain
+  at the same time.
+- **On each successful generation**: append a `<key_name>: <comment>` entry,
+  re-encrypt the whole registry, write atomically (temp file + rename).
+- **Plaintext (in-memory / decrypted) format**:
+  ```
+  id_ed25519: work laptop
+  id_rsa_backup: offsite backup key
+  ```
+  One entry per line, `name: comment`. Entry order = generation order. A key
+  with no comment stores an empty comment after the colon.
+- **At-rest format**: AES-256-GCM. File holds the GCM nonce + ciphertext + tag
+  (CryptoKit `SealedBox.combined`). No plaintext on disk.
+
+### RegistryCrypto
+
+- Symmetric key: `SymmetricKey(size: .bits256)`, generated once, stored in the
+  Keychain (`kSecClassGenericPassword`, service `com.sshkey-gen.registry`,
+  accessible `kSecAttrAccessibleWhenUnlocked`). Retrieved on every load.
+- `seal(plaintext) -> Data` and `open(Data) -> plaintext` via
+  `AES.GCM.seal` / `AES.GCM.open`. Authentication failure (tamper/wrong key)
+  surfaces as a typed error — never silently returns garbage.
 
 ## ssh-keygen invocation
 
@@ -96,6 +133,10 @@ not an oversight.
   `executableURL` and `arguments`, never via `/bin/sh -c`.
 - **Input validation**: filename restricted to a safe charset
   (`[A-Za-z0-9._-]`), non-empty; passphrase confirm must match before run.
+- **Registry at rest**: never plaintext on disk; AES-256-GCM, key only in
+  Keychain (`WhenUnlocked`), registry file mode `600`, atomic writes.
+- **Tamper detection**: GCM auth tag — a modified/corrupt registry fails to
+  open with a clear error instead of yielding bad data.
 
 ## Error handling
 
@@ -104,6 +145,10 @@ not an oversight.
 - Existing target file → blocked before the process is spawned.
 - Invalid path / filename / mismatched passphrase → inline validation, Generate
   disabled until resolved.
+- Registry decrypt fails (tamper / missing Keychain key) → clear error; key
+  generation still allowed, registry append skipped with a visible warning (key
+  files are the priority, registry is secondary).
+- Keychain access denied → surfaced as error, registry disabled for the session.
 
 ## Testing
 
@@ -113,6 +158,11 @@ not an oversight.
 - **`KeygenRunner`** (integration): run against a temp directory, assert files
   created with correct modes and that a fingerprint is parsed; overwrite
   protection blocks a second run.
+- **`RegistryCrypto`** (unit): seal→open round-trips to original plaintext;
+  opening tampered ciphertext throws; uses an ephemeral/injected key (no real
+  Keychain in tests).
+- **`KeyRegistry`** (integration): first-run creates encrypted file; append adds
+  an entry; reload decrypts to the same list; file is never plaintext on disk.
 
 ## Out of scope (YAGNI)
 
