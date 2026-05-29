@@ -45,6 +45,10 @@ struct KeygenForm: View {
                 SecureField("Confirm passphrase", text: $vm.confirmPassphrase)
                 TextField("Comment", text: $vm.comment)
                 Toggle("Show public key after generation", isOn: $vm.showPublicKey)
+                Toggle("Show private key (dangerous)", isOn: $vm.showPrivateKey)
+                    .onChange(of: vm.showPrivateKey) { newValue in
+                        if newValue { vm.privateKeyWarningPresented = true }
+                    }
             }
 
             if !vm.keyExistsWarning.isEmpty {
@@ -76,19 +80,44 @@ struct KeygenForm: View {
             if !vm.publicKeyText.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Public key").font(.headline)
-                    ScrollView {
-                        Text(vm.publicKeyText)
-                            .font(.system(.callout, design: .monospaced))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(alignment: .top, spacing: 8) {
+                        ScrollView {
+                            Text(vm.publicKeyText)
+                                .font(.system(.callout, design: .monospaced))
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(maxHeight: 80)
+                        Button("Copy") { vm.copyToClipboard(vm.publicKeyText) }
                     }
-                    .frame(maxHeight: 80)
+                }
+            }
+
+            if !vm.privateKeyText.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Private key").font(.headline).foregroundColor(.red)
+                    HStack(alignment: .top, spacing: 8) {
+                        ScrollView {
+                            Text(vm.privateKeyText)
+                                .font(.system(.callout, design: .monospaced))
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(maxHeight: 120)
+                        Button("Copy") { vm.copyToClipboard(vm.privateKeyText) }
+                    }
                 }
             }
 
             Spacer()
         }
         .frame(minWidth: 460)
+        .alert("Show private key?", isPresented: $vm.privateKeyWarningPresented) {
+            Button("Cancel", role: .cancel) { vm.cancelPrivateKey() }
+            Button("Show", role: .destructive) { }
+        } message: {
+            Text("The private key will be shown in plaintext on screen. Anyone who can see your screen — including screen sharing or screenshots — can copy it. Only enable this if you are alone and trust your surroundings.")
+        }
     }
 
     private var savedKeysPanel: some View {
