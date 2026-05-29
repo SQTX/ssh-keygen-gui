@@ -5,6 +5,7 @@ public struct KeygenResult: Equatable, Sendable {
     public let publicKeyPath: String
     public let fingerprint: String
     public let publicKey: String
+    public let privateKey: String
 }
 
 public enum KeygenRunError: Error, Equatable {
@@ -49,11 +50,14 @@ public struct KeygenRunner {
             .fingerprint(ofPublicKeyAt: request.publicKeyURL.path) ?? ""
         let publicKey = (try? String(contentsOf: request.publicKeyURL, encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let privateKey = (try? String(contentsOf: request.privateKeyURL, encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return KeygenResult(
             privateKeyPath: request.privateKeyURL.path,
             publicKeyPath: request.publicKeyURL.path,
             fingerprint: fingerprint,
-            publicKey: publicKey
+            publicKey: publicKey,
+            privateKey: privateKey
         )
     }
 
