@@ -4,6 +4,8 @@ public struct KeygenResult: Equatable, Sendable {
     public let privateKeyPath: String
     public let publicKeyPath: String
     public let fingerprint: String
+    public let publicKey: String
+    public let privateKey: String
 }
 
 public enum KeygenRunError: Error, Equatable {
@@ -44,11 +46,18 @@ public struct KeygenRunner {
 
         try runProcess(arguments: request.arguments())
 
-        let fingerprint = readFingerprint(publicKeyPath: request.publicKeyURL.path)
+        let fingerprint = Fingerprinter(binaryPath: binaryPath, fileManager: fileManager)
+            .fingerprint(ofPublicKeyAt: request.publicKeyURL.path) ?? ""
+        let publicKey = (try? String(contentsOf: request.publicKeyURL, encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let privateKey = (try? String(contentsOf: request.privateKeyURL, encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return KeygenResult(
             privateKeyPath: request.privateKeyURL.path,
             publicKeyPath: request.publicKeyURL.path,
-            fingerprint: fingerprint
+            fingerprint: fingerprint,
+            publicKey: publicKey,
+            privateKey: privateKey
         )
     }
 
@@ -70,25 +79,4 @@ public struct KeygenRunner {
         }
     }
 
-    /// Runs `ssh-keygen -l -f <pub>` and returns the SHA256:... field.
-    private func readFingerprint(publicKeyPath: String) -> String {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: binaryPath)
-        process.arguments = ["-l", "-f", publicKeyPath]
-        let out = Pipe()
-        process.standardOutput = out
-        process.standardError = Pipe()
-        do {
-            try process.run()
-            process.waitUntilExit()
-        } catch {
-            return ""
-        }
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        let text = String(data: data, encoding: .utf8) ?? ""
-        // Format: "256 SHA256:abc... comment (ED25519)"
-        let parts = text.split(separator: " ")
-        if parts.count >= 2 { return String(parts[1]) }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
 }

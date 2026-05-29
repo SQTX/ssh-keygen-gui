@@ -66,4 +66,15 @@ final class KeygenRunnerTests: XCTestCase {
             XCTAssertEqual(error as? KeygenRunError, .binaryMissing)
         }
     }
+
+    func testResultIncludesPublicKeyContents() throws {
+        let result = try KeygenRunner().run(request())
+        XCTAssertTrue(result.publicKey.hasPrefix("ssh-ed25519 "))
+        XCTAssertTrue(result.publicKey.contains("test@unit"))
+    }
+
+    func testResultIncludesPrivateKeyContents() throws {
+        let result = try KeygenRunner().run(request())
+        XCTAssertTrue(result.privateKey.contains("PRIVATE KEY"))
+    }
 }
