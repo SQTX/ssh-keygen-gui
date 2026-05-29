@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "sshkey-gen",
+    name: "ssh-keygen-gui",
     platforms: [.macOS(.v13)],
     targets: [
         .target(name: "SSHKeyGenCore"),
         .executableTarget(
-            name: "sshkey-gen",
+            name: "ssh-keygen-gui",
             dependencies: ["SSHKeyGenCore"]
         ),
         .testTarget(
