@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import AppKit
 import SSHKeyGenCore
 
 @MainActor
@@ -18,6 +19,9 @@ final class KeygenViewModel: ObservableObject {
 
     @Published var showPublicKey: Bool = true
     @Published var publicKeyText: String = ""
+    @Published var showPrivateKey: Bool = false
+    @Published var privateKeyWarningPresented: Bool = false
+    @Published var privateKeyText: String = ""
 
     @Published var keys: [KeyListEntry] = []
     @Published var keysExpanded: Bool = false
@@ -40,6 +44,7 @@ final class KeygenViewModel: ObservableObject {
         isError = false
         statusMessage = ""
         publicKeyText = ""
+        privateKeyText = ""
 
         let result = KeygenValidator.make(
             rawDirectory: directory, filename: filename, algorithm: algorithm,
@@ -62,7 +67,8 @@ final class KeygenViewModel: ObservableObject {
                 let keyResult = try await Task.detached {
                     try KeygenRunner().run(request)
                 }.value
-                recordInRegistry(name: request.filename, comment: request.comment)
+                recordInRegistry(name: request.filename, comment: request.comment,
+                                 fingerprint: keyResult.fingerprint)
                 isError = false
                 statusMessage = """
                 Created:
@@ -71,6 +77,7 @@ final class KeygenViewModel: ObservableObject {
                 Fingerprint: \(keyResult.fingerprint)
                 """
                 publicKeyText = showPublicKey ? keyResult.publicKey : ""
+                privateKeyText = showPrivateKey ? keyResult.privateKey : ""
                 loadKeys()
                 refreshExistenceCheck()
             } catch let err as KeygenRunError {
@@ -93,11 +100,10 @@ final class KeygenViewModel: ObservableObject {
     }
 
     /// Registry is secondary: a failure here must not hide a successful keygen.
-    private func recordInRegistry(name: String, comment: String) {
+    private func recordInRegistry(name: String, comment: String, fingerprint: String) {
         do {
-            try makeRegistry().append(name: name, comment: comment)
+            try makeRegistry().append(name: name, comment: comment, fingerprint: fingerprint)
         } catch {
-            // Append a non-fatal warning to the success message.
             statusMessage += "\n(Warning: could not update key registry: \(error))"
         }
     }
@@ -117,6 +123,16 @@ final class KeygenViewModel: ObservableObject {
                 keysError = "Could not load keys."
             }
         }
+    }
+
+    func cancelPrivateKey() {
+        showPrivateKey = false
+    }
+
+    func copyToClipboard(_ text: String) {
+        guard !text.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 
     func refreshExistenceCheck() {
