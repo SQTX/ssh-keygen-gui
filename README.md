@@ -1,0 +1,32 @@
+# sshkey-gen
+
+A small, secure macOS GUI front-end for `ssh-keygen`, written in Swift/SwiftUI.
+No networking. No third-party dependencies.
+
+## Requirements
+
+- macOS 13+
+- Xcode command-line tools (`swift`)
+
+## Build & run
+
+```bash
+swift build -c release
+swift run sshkey-gen
+```
+
+## Features
+
+- Generates ed25519 or RSA (2048/3072/4096) keys via the system `ssh-keygen`.
+- Choose target directory (default `~/.ssh`, nested dirs created with mode 700),
+  filename, passphrase, and comment.
+- Refuses to overwrite an existing key.
+- Maintains an encrypted registry of generated keys and their comments at
+  `~/.ssh/.keyregistry.enc` (AES-256-GCM; key stored in the macOS Keychain).
+
+## Security notes
+
+- The passphrase is passed to `ssh-keygen` via `-N`, briefly visible in the
+  local process table. This is an accepted trade-off for a single-user machine.
+- The registry is never written in plaintext; its encryption key lives only in
+  the Keychain (accessible when unlocked).
