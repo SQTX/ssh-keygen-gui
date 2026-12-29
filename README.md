@@ -1,66 +1,63 @@
-# ssh-keygen-gui
+<p align="center">
+  <img src="docs/img/logo.svg" width="128" alt="ssh-keygen-gui logo: a white key on a green square">
+</p>
 
-A small, secure macOS GUI front-end for `ssh-keygen`, written in Swift/SwiftUI.
-No networking. No third-party dependencies.
+<h1 align="center">ssh-keygen-gui</h1>
 
-## Requirements
+<p align="center">
+  Create SSH keys on a Mac by filling in a form, and keep an encrypted list of them.
+</p>
 
-- macOS 13+
-- Xcode command-line tools (`swift`)
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-13%2B-black" alt="macOS 13 or later">
+  <img src="https://img.shields.io/badge/Swift-5.9%2B-orange" alt="Swift 5.9 or later">
+  <img src="https://img.shields.io/badge/dependencies-none-blue" alt="No third-party dependencies">
+</p>
 
-## Build & run
+A small window over the `ssh-keygen` that comes with macOS, for people who do not want to
+remember its options. The keys are ordinary OpenSSH files, made by the system tool itself.
+The program does no networking and uses no third-party code.
+
+## Build and run
+
+There is no package to download yet. You need macOS 13 or later and the Xcode command-line
+tools. In a copy of this repository:
 
 ```bash
-swift build -c release
-swift run ssh-keygen-gui
+swift run -c release ssh-keygen-gui
 ```
 
-## Install (code-sign + add to PATH)
+The first time you generate a key or open the list of saved keys, macOS may ask for access
+to the Keychain. To start the program from any directory, and to keep that question from
+coming back after every rebuild, follow [docs/INSTALL.md](docs/INSTALL.md).
 
-Code-signing with a stable self-signed certificate lets the Keychain "Always
-Allow" stick across rebuilds, so the registry key is read without a password
-prompt every launch.
+## What it does
 
-1. One-time: create a self-signed **Code Signing** certificate named
-   `sshkey-gen-signing` via Keychain Access → Certificate Assistant → Create a
-   Certificate (Identity Type: Self-Signed Root, Certificate Type: Code Signing).
-2. Build, sign, and symlink:
+- **Generates keys**: ed25519, or RSA with 2048, 3072 or 4096 bits.
+- **Lets you choose** the directory, file name, passphrase and comment. The default is
+  `~/.ssh`; the directory must be inside your home folder and is created if it is missing.
+- **Never overwrites a key**: it warns you while you type a name that is already taken, and
+  refuses to generate.
+- **Shows the public key** when it is ready, with a button that copies it.
+- **Shows the private key only if you ask**: the option is off, and asks you to confirm.
+- **Lists your saved keys** with their comment and the last four characters of the
+  fingerprint. The list covers keys made with this program that are directly in `~/.ssh`.
 
-   ```bash
-   swift build -c release
-   codesign --force --sign "sshkey-gen-signing" .build/release/ssh-keygen-gui
-   mkdir -p ~/bin
-   ln -sf "$PWD/.build/release/ssh-keygen-gui" ~/bin/ssh-keygen-gui
-   ```
+## Security
 
-   Ensure `~/bin` is on your `PATH` (add `export PATH="$HOME/bin:$PATH"` to
-   `~/.zshrc` if needed).
-3. First run: generate a key, then click **Always Allow** on the Keychain prompt.
+- **The passphrase is briefly visible** in the process table of your Mac, because it is
+  passed to `ssh-keygen` as an argument (`-N`). This is an accepted trade-off for a Mac with
+  a single user; on a shared one, use `ssh-keygen` in the terminal.
+- **The list of keys is encrypted** with AES-256-GCM in `~/.ssh/.keyregistry.enc`. It holds
+  names, comments and fingerprints, never the keys themselves. Its encryption key is in the
+  macOS Keychain.
+- **A copied private key stays on the clipboard** until you copy something else.
 
-Re-run the `codesign` step after every `swift build` (the same certificate keeps
-the Keychain authorization).
+## Contributing
 
-## Features
+Bug reports and ideas are welcome as issues. The tests use temporary directories and touch
+neither your `~/.ssh` nor your Keychain:
 
-- Generates ed25519 or RSA (2048/3072/4096) keys via the system `ssh-keygen`.
-- Choose target directory (default `~/.ssh`, nested dirs created with mode 700),
-  filename, passphrase, and comment.
-- Refuses to overwrite an existing key.
-- Maintains an encrypted registry of generated keys and their comments at
-  `~/.ssh/.keyregistry.enc` (AES-256-GCM; key stored in the macOS Keychain).
-- Shows the public key in the window after generation (toggleable).
-- Warns when a key with the chosen name already exists in the target directory.
-- Collapsible "Saved keys" panel listing each generated key's name, comment, and
-  the last 4 characters of its fingerprint.
-- Optionally displays the private key after generation, behind an explicit
-  checkbox and a confirmation dialog (off by default).
-- Copy buttons place the public or private key on the clipboard.
-- The saved-keys list hides keys whose `.pub` file no longer exists and shows the
-  fingerprint stored at generation time (not recomputed live).
-
-## Security notes
-
-- The passphrase is passed to `ssh-keygen` via `-N`, briefly visible in the
-  local process table. This is an accepted trade-off for a single-user machine.
-- The registry is never written in plaintext; its encryption key lives only in
-  the Keychain (accessible when unlocked).
+```bash
+swift test
+```
