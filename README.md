@@ -70,3 +70,8 @@ swift test
 ## Licence
 
 [MIT](LICENSE)
+
+<p align="center">
+  <img src="docs/img/sqtx-logo.svg" width="90" alt="SQTX"><br>
+  <sub>Made by Jakub SQTX Sitarczyk · Copyright © 2026 SQTX</sub>
+</p>
