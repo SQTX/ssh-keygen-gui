@@ -12,6 +12,11 @@
   <img src="https://img.shields.io/badge/macOS-13%2B-black" alt="macOS 13 or later">
   <img src="https://img.shields.io/badge/Swift-5.9%2B-orange" alt="Swift 5.9 or later">
   <img src="https://img.shields.io/badge/dependencies-none-blue" alt="No third-party dependencies">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-green" alt="MIT licence"></a>
+</p>
+
+<p align="center">
+  <img src="docs/img/screen-key.png" width="800" alt="The window after creating a key: the form, the new public key with a Copy button and the list of saved keys">
 </p>
 
 A small window over the `ssh-keygen` that comes with macOS, for people who do not want to
@@ -55,9 +60,13 @@ coming back after every rebuild, follow [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Contributing
 
-Bug reports and ideas are welcome as issues. The tests use temporary directories and touch
-neither your `~/.ssh` nor your Keychain:
+Bug reports, ideas and pull requests are welcome. Run the tests before you send a change;
+they use temporary directories and touch neither your `~/.ssh` nor your Keychain:
 
 ```bash
 swift test
 ```
+
+## Licence
+
+[MIT](LICENSE)
